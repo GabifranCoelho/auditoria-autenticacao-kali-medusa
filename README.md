@@ -78,6 +78,33 @@ A primeira execução do scan terminou com uma asserção interna do Nmap (`mass
 
 A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
 
+
+### 4. Enumeração inicial do protocolo SMB
+
+Comando executado:
+
+```bash
+nmap -n -p 139,445 --script smb-protocols 192.168.56.102
+```
+
+Resultado observado:
+
+```text
+139/tcp open  netbios-ssn
+445/tcp open  microsoft-ds
+
+Host script results:
+| smb-protocols:
+|   dialects:
+|_    NT LM 0.12 (SMBv1) [dangerous, but default]
+```
+
+**Interpretação:** o script `smb-protocols` identificou suporte ao dialeto `NT LM 0.12`, correspondente ao SMBv1. Trata-se de um protocolo legado que deve ser desabilitado em ambientes atuais quando não houver necessidade de compatibilidade. A presença de SMBv1, isoladamente, não comprova uma vulnerabilidade específica nem confirma a presença de MS17-010/EternalBlue.
+
+As portas 139/TCP e 445/TCP permaneceram abertas. O resultado ainda não informa quais compartilhamentos existem nem quais usuários podem ser enumerados.
+
+**Próxima atividade:** coletar informações do sistema/ambiente SMB com `smb-os-discovery` e, em seguida, investigar compartilhamentos com `smb-enum-shares`.
+
 ## Plano de testes e status
 
 Os cenários abaixo só devem ser marcados como concluídos depois da execução e do registro de evidências reais.
