@@ -107,19 +107,35 @@ O `IPC$` é um compartilhamento especial usado para comunicação entre serviço
 
 Por enquanto, temos o resultado informado pelo Nmap. Ainda não fizemos um teste separado para confirmar se é possível listar e gravar arquivos no compartilhamento `tmp`.
 
-## 5. Próximo teste: conferir o acesso ao compartilhamento
+## 5. Conferir o acesso à pasta tmp
 
-Vamos usar o `smbclient` para tentar listar o conteúdo do compartilhamento `tmp` sem informar credenciais:
+Para confirmar se conseguia abrir a pasta sem usuário e senha, executei:
 
 ```bash
 smbclient -N //192.168.56.102/tmp -c 'ls'
 ```
 
-A opção `-N` informa ao programa para não solicitar senha. O comando `ls` apenas lista o conteúdo, sem alterar arquivos.
+### Resultado
 
-Execute primeiro esse teste e envie o resultado. Ainda não vamos gravar nem apagar arquivos.
+O terminal mostrou:
 
-## 4. Como evitar esse tipo de risco?
+```text
+Anonymous login successful
+4531.jsvc_up
+.ICE-unix
+.X11-unix
+.X0-lock
+```
+
+### O que aconteceu?
+
+A mensagem `Anonymous login successful` indica que o servidor aceitou o acesso sem que eu informasse usuário e senha.
+
+Também consegui listar os arquivos e diretórios que estavam na pasta `tmp`.
+
+Esse teste confirma que a listagem da pasta pode ser feita sem autenticação. Não tentei criar, alterar ou apagar arquivos, então não sabemos, por este teste, se a gravação também está liberada.
+
+## 6. Como evitar esse tipo de risco?
 
 Em um ambiente real, algumas medidas ajudam a proteger os compartilhamentos:
 
