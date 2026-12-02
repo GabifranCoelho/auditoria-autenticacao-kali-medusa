@@ -117,6 +117,14 @@ Esse teste mostrou como uma senha simples ou padrão pode ser descoberta quando 
 - A Medusa permite testar combinações de usuário e senha em serviços como FTP.
 - Senhas padrão e fáceis de adivinhar representam um risco.
 
+Também tentei listar usuários usando outro script do Nmap:
+
+```bash
+nmap -n -p 139,445 --script smb-enum-users 192.168.56.102
+```
+
+O comando terminou, mas não retornou nomes de usuários. Portanto, essa tentativa não foi suficiente para identificar contas do servidor.
+
 ## 6. Recomendações básicas
 
 - Trocar senhas padrão durante a instalação dos sistemas.
