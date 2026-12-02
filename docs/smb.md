@@ -71,15 +71,53 @@ O resultado também mostrou que o relógio do servidor estava em 29/11/2026, enq
 
 Com isso, já sabemos um pouco mais sobre o servidor. Ainda não sabemos quais pastas estão compartilhadas.
 
-## 3. Próximo teste: descobrir as pastas compartilhadas
+## 4. Listar as pastas compartilhadas
 
-O próximo comando será:
+Depois, executei o comando abaixo para descobrir quais pastas o servidor disponibiliza pela rede:
 
 ```bash
 nmap -n -p 139,445 --script smb-enum-shares 192.168.56.102
 ```
 
-Ele procura listar as pastas que o servidor compartilha na rede. Depois vamos olhar o resultado para entender quais pastas aparecem e quais permitem acesso.
+### Resultado
+
+O Nmap encontrou cinco compartilhamentos:
+
+| Compartilhamento | Descrição exibida | Acesso anônimo indicado |
+|---|---|---|
+| `ADMIN$` | Compartilhamento administrativo | Nenhum |
+| `IPC$` | Comunicação entre serviços | Leitura e escrita |
+| `opt` | Sem descrição | Nenhum |
+| `print$` | Drivers de impressão | Nenhum |
+| `tmp` | `oh noes!` | Leitura e escrita |
+
+O resultado também mostrou:
+
+- `account_used: <blank>`: o teste não informou uma conta de usuário.
+- `Users: 1`: o serviço informou uma conexão/usuário. Isso não revela o nome de uma conta.
+- `Max Users: <unlimited>`: o serviço não informou um limite máximo de usuários.
+
+### O que chamou atenção?
+
+Os compartilhamentos `IPC$` e `tmp` apareceram com acesso anônimo de leitura e escrita.
+
+O compartilhamento `tmp` merece atenção porque está associado ao diretório temporário do servidor e o Nmap indicou que ele pode ser acessado sem informar usuário e senha.
+
+O `IPC$` é um compartilhamento especial usado para comunicação entre serviços. Por isso, a indicação de leitura e escrita nesse compartilhamento não deve ser entendida automaticamente como permissão para criar arquivos comuns nele.
+
+Por enquanto, temos o resultado informado pelo Nmap. Ainda não fizemos um teste separado para confirmar se é possível listar e gravar arquivos no compartilhamento `tmp`.
+
+## 5. Próximo teste: conferir o acesso ao compartilhamento
+
+Vamos usar o `smbclient` para tentar listar o conteúdo do compartilhamento `tmp` sem informar credenciais:
+
+```bash
+smbclient -N //192.168.56.102/tmp -c 'ls'
+```
+
+A opção `-N` informa ao programa para não solicitar senha. O comando `ls` apenas lista o conteúdo, sem alterar arquivos.
+
+Execute primeiro esse teste e envie o resultado. Ainda não vamos gravar nem apagar arquivos.
 
 ## 4. Como evitar esse tipo de risco?
 
