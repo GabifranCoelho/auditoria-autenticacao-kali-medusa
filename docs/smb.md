@@ -105,11 +105,10 @@ O resultado mostrou duas contas:
 
 Essa consulta mostra contas locais do Linux. Ainda não sabemos se as duas estão habilitadas para acesso pelo SMB.
 
-## 7. Próximo passo: conferir o módulo SMB da Medusa
+## 7. Teste com Medusa
 
-No Kali, vou conferir as opções do módulo `smbnt` antes de preparar o teste:
+Depois de consultar as contas locais, usei a Medusa para testar uma única senha nas duas contas do laboratório. O resultado desse teste está registrado em [docs/medusa.md](medusa.md).
 
-```bash
-medusa -M smbnt -q
-```
 
+
+O teste com a Medusa confirmou que a conta `msfadmin` conseguiu autenticar no SMB e acessar o compartilhamento administrativo `ADMIN$`. Não apareceu uma mensagem de sucesso para a conta `user`. O passo a passo está em [docs/medusa.md](medusa.md).
