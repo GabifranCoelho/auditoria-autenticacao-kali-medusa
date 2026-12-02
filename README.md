@@ -89,7 +89,7 @@ O módulo `ftp.mod` apareceu na lista.
 Depois criei uma lista pequena, apenas para o laboratório:
 
 ```bash
-printf '%s\\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
+printf '%s\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
 ```
 
 Comando utilizado:
@@ -105,7 +105,7 @@ ACCOUNT FOUND: [ftp] Host: 192.168.56.102
 User: msfadmin Password: msfadmin [SUCCESS]
 ```
 
-A Medusa encontrou a combinação usada no próprio laboratório: usuário `msfadmin` e senha `msfadmin`.
+A Medusa encontrou a combinação usada no próprio laboratório: usuário `msfadmin` e senha `msfadmin`. O teste usou apenas uma conta e três senhas de exemplo.
 
 Esse teste mostrou como uma senha simples ou padrão pode ser descoberta quando o serviço permite várias tentativas de login. A lista de senhas foi criada localmente e não foi enviada ao GitHub.
 
