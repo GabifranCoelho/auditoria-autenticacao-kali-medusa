@@ -90,8 +90,26 @@ Algumas medidas simples para evitar esse problema:
 - Manter o Samba atualizado.
 
 
-## Próxima etapa: testar o módulo SMB da Medusa
+## 6. Consultar contas locais
 
-Como o Nmap não mostrou nomes de usuários, vou consultar uma lista de contas locais no próprio Metasploitable. Depois, será criada uma lista pequena de usuários fictícios/de laboratório para um teste com uma única senha usando o módulo `smbnt` da Medusa.
+Como o Nmap não mostrou nomes de usuários, consultei algumas contas cadastradas no próprio Metasploitable:
 
-Essa lista local serve apenas como ponto de partida: nem toda conta do Linux necessariamente está habilitada para autenticação SMB.
+```bash
+grep -E 'msfadmin|user' /etc/passwd
+```
+
+O resultado mostrou duas contas:
+
+- `msfadmin`
+- `user`
+
+Essa consulta mostra contas locais do Linux. Ainda não sabemos se as duas estão habilitadas para acesso pelo SMB.
+
+## 7. Próximo passo: conferir o módulo SMB da Medusa
+
+No Kali, vou conferir as opções do módulo `smbnt` antes de preparar o teste:
+
+```bash
+medusa -M smbnt -q
+```
+
