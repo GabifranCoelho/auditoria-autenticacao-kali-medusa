@@ -88,3 +88,10 @@ Algumas medidas simples para evitar esse problema:
 - Restringir o acesso às portas 139 e 445.
 - Desativar SMBv1 quando não for necessário.
 - Manter o Samba atualizado.
+
+
+## Próxima etapa: testar o módulo SMB da Medusa
+
+Como o Nmap não mostrou nomes de usuários, vou consultar uma lista de contas locais no próprio Metasploitable. Depois, será criada uma lista pequena de usuários fictícios/de laboratório para um teste com uma única senha usando o módulo `smbnt` da Medusa.
+
+Essa lista local serve apenas como ponto de partida: nem toda conta do Linux necessariamente está habilitada para autenticação SMB.
