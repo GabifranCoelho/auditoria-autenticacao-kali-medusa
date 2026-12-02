@@ -123,7 +123,7 @@ Também tentei listar usuários usando outro script do Nmap:
 nmap -n -p 139,445 --script smb-enum-users 192.168.56.102
 ```
 
-O comando terminou, mas não retornou nomes de usuários. Portanto, essa tentativa não foi suficiente para identificar contas do servidor.
+O comando terminou, mas não retornou nomes de usuários. Portanto, essa tentativa não foi suficiente para identificar contas do servidor. Para continuar usando as ferramentas do curso, vou preparar uma lista pequena de contas locais do Metasploitable e depois utilizar o módulo SMB da Medusa.
 
 ## 6. Recomendações básicas
 
@@ -145,7 +145,7 @@ O comando terminou, mas não retornou nomes de usuários. Portanto, essa tentati
 | Fazer testes básicos de enumeração SMB | Concluída |
 | Testar autenticação FTP com Medusa | Concluída |
 | Testar formulário web com DVWA | Não realizado |
-| Fazer password spraying em SMB | Não realizado |
+| Fazer password spraying em SMB | Em andamento |
 
 O desafio permite adaptar os exercícios. Neste projeto, optei por demonstrar a preparação do laboratório, alguns testes com Nmap e SMB e um teste simples de autenticação FTP com Medusa. Não realizei os cenários de DVWA e password spraying.
 
