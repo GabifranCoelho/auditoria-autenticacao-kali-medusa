@@ -105,7 +105,7 @@ O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento
 
 Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
 
-Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
+Depois também verifiquei quais pastas estavam compartilhadas e se alguma delas podia ser acessada sem informar usuário e senha.
 
 ### 5. Ver informações do servidor SMB
 
@@ -778,6 +778,18 @@ Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda fal
 
 , por ser um compartilhamento especial usado para comunicação entre serviços, a indicação do Nmap não deve ser interpretada automaticamente como permissão para gravar arquivos comuns.
 
+### 7. Conferir o acesso à pasta compartilhada
+
+Depois, usei o `smbclient` para tentar abrir a pasta `tmp` sem informar usuário e senha:
+
+```bash
+smbclient -N //192.168.56.102/tmp -c 'ls'
+```
+
+O acesso anônimo foi aceito e consegui listar o conteúdo da pasta. Apareceram alguns arquivos e diretórios, como `4531.jsvc_up`, `.ICE-unix`, `.X11-unix` e `.X0-lock`.
+
+Com isso, confirmei que é possível entrar no compartilhamento e visualizar sua listagem sem informar credenciais. Não testei a criação ou alteração de arquivos, então não vou afirmar que a gravação também funciona.
+
 ## Plano de testes e status
 
 Os cenários abaixo só devem ser marcados como concluídos depois da execução e do registro de evidências reais.
@@ -787,14 +799,12 @@ Os cenários abaixo só devem ser marcados como concluídos depois da execução
 | Preparar Kali e Metasploitable 2 | Concluído | Configuração das VMs |
 | Confirmar os IPs e a comunicação | Concluído | Endereços das duas máquinas |
 | Identificar portas e serviços com Nmap | Concluído | Resultado do primeiro scan |
-| Descobrir a versão do SMB | Concluído | Resultado do script smb-protocols |
-| Descobrir informações do servidor SMB | Concluído | Resultado do script smb-os-discovery |
-| Listar as pastas compartilhadas | Concluído | Resultado do script smb-enum-shares |\n| Confirmar o acesso anônimo às pastas | Pendente | Teste separado de leitura e gravação em arquivo de teste |
-| Preparar contas fictícias e uma wordlist pequena | Pendente | Descrição dos dados criados para o teste |
+| Identificar a versão e informações do SMB | Concluído | Resultados dos scripts do Nmap |
+| Listar compartilhamentos SMB | Concluído | Resultado do script smb-enum-shares |
+| Verificar acesso anônimo ao compartilhamento tmp | Concluído | Listagem feita com smbclient |
 | Testar autenticação FTP com Medusa | Pendente | Comando e resultado do teste |
-| Fazer um teste de password spraying em SMB | Pendente | Resultado com contas fictícias |
-| Configurar o DVWA e testar o formulário | Pendente / opcional | Capturas e resultado |
-| Registrar as recomendações de proteção | Em andamento | Medidas relacionadas aos resultados |
+| Registrar medidas de proteção | Em andamento | Recomendações básicas |
+
 
 ## Ferramentas abordadas
 
