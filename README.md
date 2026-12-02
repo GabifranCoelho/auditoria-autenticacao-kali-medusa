@@ -1,27 +1,28 @@
 # Auditoria de autenticação com Kali Linux e Medusa
 
-Este projeto faz parte de um desafio da DIO. A ideia é montar um pequeno laboratório, conhecer algumas ferramentas de segurança e fazer testes simples em máquinas virtuais.
+Este projeto faz parte de um desafio da DIO. O objetivo foi montar um laboratório, conhecer ferramentas básicas de segurança e observar como configurações e senhas frágeis podem permitir acessos indevidos.
 
-Os testes foram realizados entre duas máquinas no VirtualBox: Kali Linux e Metasploitable 2.
+Os testes foram realizados no VirtualBox, entre o Kali Linux e o Metasploitable 2. Também foi utilizado o DVWA, aplicação vulnerável disponibilizada no ambiente.
 
-> **Atenção:** este laboratório é somente para estudo. O Metasploitable 2 possui falhas conhecidas e deve ficar em uma rede virtual isolada. Não utilize os comandos em computadores ou redes de terceiros.
+> **Atenção:** este projeto é exclusivamente para estudo. O Metasploitable 2 e o DVWA são ambientes intencionalmente vulneráveis. Mantenha as máquinas em uma rede virtual isolada e não execute os testes em sistemas ou redes sem autorização.
 
 ## 1. Ambiente utilizado
 
 | Item | Configuração |
 |---|---|
+| Sistema hospedeiro | Windows |
 | Virtualizador | Oracle VirtualBox 7.2.22 |
 | Máquina de testes | Kali Linux 2026.3 |
 | Máquina de destino | Metasploitable 2 |
-| Rede | Host-Only |
-| IP do Kali | `192.168.56.101` |
-| IP do Metasploitable | `192.168.56.102` |
+| Rede das máquinas virtuais | Host-Only |
+| IP do Kali observado no laboratório | `192.168.56.101` |
+| IP do Metasploitable observado no laboratório | `192.168.56.102` |
 
-Os endereços IP foram os observados durante os testes. Eles podem mudar, então é bom conferir com `ip addr` antes de repetir os comandos.
+Os endereços IP são os observados durante os testes e podem mudar. Antes de repetir os comandos, confira os endereços com `ip addr`.
 
-## 2. Primeiro scan com Nmap
+## 2. Identificação de portas e serviços com Nmap
 
-Comecei verificando algumas portas do Metasploitable para descobrir quais serviços estavam disponíveis.
+Comecei verificando algumas portas do Metasploitable para identificar os serviços disponíveis.
 
 Comando utilizado:
 
@@ -29,262 +30,182 @@ Comando utilizado:
 nmap -n -sV -p 21,22,80,445,139 192.168.56.102
 ```
 
-O resultado mostrou:
+Resultado observado:
 
 | Porta | Serviço | Versão informada |
 |---|---|---|
-| 21 | FTP | vsftpd 2.3.4 |
-| 22 | SSH | OpenSSH 4.7p1 |
-| 80 | HTTP | Apache 2.2.8 |
-| 139 e 445 | SMB | Samba |
+| 21/tcp | FTP | vsftpd 2.3.4 |
+| 22/tcp | SSH | OpenSSH 4.7p1 |
+| 80/tcp | HTTP | Apache httpd 2.2.8 |
+| 139/tcp e 445/tcp | SMB | Samba |
 
-O scan ajudou a escolher quais serviços seriam observados nos próximos testes.
+Usei a opção `-n` para não realizar resolução DNS. Sem essa opção, o Nmap apresentou um erro durante a execução; com `-n`, o comando foi concluído. Isso contornou o problema observado, mas não significa que a causa tenha sido identificada.
 
-## 3. Testes básicos com SMB
+O resultado ajudou a escolher os serviços para os próximos testes.
 
-Como as portas 139 e 445 estavam abertas, fiz alguns testes para conhecer melhor o compartilhamento de arquivos do servidor.
+## 3. Verificações básicas de SMB
 
-### Verificar a versão do SMB
+Como as portas 139 e 445 estavam abertas, fiz algumas verificações no serviço de compartilhamento de arquivos.
+
+### Verificar os protocolos aceitos
 
 ```bash
 nmap -n -p 139,445 --script smb-protocols 192.168.56.102
 ```
 
-O resultado mostrou que o servidor aceita SMBv1, uma versão antiga do protocolo.
+O resultado indicou que o servidor aceita SMBv1, uma versão antiga do protocolo.
 
-### Ver informações do servidor
-
-```bash
-nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
-```
-
-O teste mostrou o nome `metasploitable` e identificou o Samba como versão 3.0.20-Debian.
-
-### Listar as pastas compartilhadas
-
-```bash
-nmap -n -p 139,445 --script smb-enum-shares 192.168.56.102
-```
-
-Foram encontradas cinco pastas compartilhadas: `ADMIN$`, `IPC$`, `opt`, `print$` e `tmp`.
-
-O resultado indicou acesso anônimo de leitura e escrita para `IPC$` e `tmp`. Para conferir a pasta `tmp`, usei:
-
-```bash
-smbclient -N //192.168.56.102/tmp -c 'ls'
-```
-
-A mensagem `Anonymous login successful` apareceu e consegui listar alguns arquivos sem informar usuário e senha. Não testei gravação ou alteração de arquivos.
-
-## 4. Primeiro teste com Medusa no FTP
-
-O Nmap tinha identificado o serviço FTP na porta 21. Antes do teste, conferi se a Medusa possuía o módulo FTP usando:
-
-```bash
-medusa -d
-```
-
-O módulo `ftp.mod` apareceu na lista.
-
-Depois criei uma lista pequena, apenas para o laboratório:
-
-```bash
-printf '%s\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
-```
-
-Comando utilizado:
-
-```bash
-medusa -h 192.168.56.102 -u msfadmin -P senhas-ftp.txt -M ftp -t 1 -f -v 4
-```
-
-O resultado foi:
-
-```text
-ACCOUNT FOUND: [ftp] Host: 192.168.56.102
-User: msfadmin Password: msfadmin [SUCCESS]
-```
-
-A Medusa encontrou a combinação usada no próprio laboratório: usuário `msfadmin` e senha `msfadmin`. O teste usou apenas uma conta e três senhas de exemplo.
-
-Esse teste mostrou como uma senha simples ou padrão pode ser descoberta quando o serviço permite várias tentativas de login. A lista de senhas foi criada localmente e não foi enviada ao GitHub.
-
-## 5. Teste de password spraying no SMB
-
-Depois de consultar as contas locais do Metasploitable, preparei uma lista com dois usuários:
-
-```bash
-printf '%s\\n' 'msfadmin' 'user' > usuarios-smb.txt
-```
-
-Usei uma única senha para testar as contas com o módulo SMB da Medusa:
-
-```bash
-medusa -h 192.168.56.102 -U usuarios-smb.txt -p msfadmin -M smbnt -t 1 -v 4
-```
-
-O resultado informou sucesso para o usuário `msfadmin`, inclusive com acesso ao compartilhamento administrativo `ADMIN# Auditoria de autenticação com Kali Linux e Medusa
-
-Este projeto faz parte de um desafio da DIO. A ideia é montar um pequeno laboratório, conhecer algumas ferramentas de segurança e fazer testes simples em máquinas virtuais.
-
-Os testes foram realizados entre duas máquinas no VirtualBox: Kali Linux e Metasploitable 2.
-
-> **Atenção:** este laboratório é somente para estudo. O Metasploitable 2 possui falhas conhecidas e deve ficar em uma rede virtual isolada. Não utilize os comandos em computadores ou redes de terceiros.
-
-## 1. Ambiente utilizado
-
-| Item | Configuração |
-|---|---|
-| Virtualizador | Oracle VirtualBox 7.2.22 |
-| Máquina de testes | Kali Linux 2026.3 |
-| Máquina de destino | Metasploitable 2 |
-| Rede | Host-Only |
-| IP do Kali | `192.168.56.101` |
-| IP do Metasploitable | `192.168.56.102` |
-
-Os endereços IP foram os observados durante os testes. Eles podem mudar, então é bom conferir com `ip addr` antes de repetir os comandos.
-
-## 2. Primeiro scan com Nmap
-
-Comecei verificando algumas portas do Metasploitable para descobrir quais serviços estavam disponíveis.
-
-Comando utilizado:
-
-```bash
-nmap -n -sV -p 21,22,80,445,139 192.168.56.102
-```
-
-O resultado mostrou:
-
-| Porta | Serviço | Versão informada |
-|---|---|---|
-| 21 | FTP | vsftpd 2.3.4 |
-| 22 | SSH | OpenSSH 4.7p1 |
-| 80 | HTTP | Apache 2.2.8 |
-| 139 e 445 | SMB | Samba |
-
-O scan ajudou a escolher quais serviços seriam observados nos próximos testes.
-
-## 3. Testes básicos com SMB
-
-Como as portas 139 e 445 estavam abertas, fiz alguns testes para conhecer melhor o compartilhamento de arquivos do servidor.
-
-### Verificar a versão do SMB
-
-```bash
-nmap -n -p 139,445 --script smb-protocols 192.168.56.102
-```
-
-O resultado mostrou que o servidor aceita SMBv1, uma versão antiga do protocolo.
-
-### Ver informações do servidor
+### Obter informações do servidor
 
 ```bash
 nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
 ```
 
-O teste mostrou o nome `metasploitable` e identificou o Samba como versão 3.0.20-Debian.
+O teste identificou o nome da máquina como `metasploitable` e informou o Samba 3.0.20-Debian.
 
-### Listar as pastas compartilhadas
+### Listar compartilhamentos
 
 ```bash
 nmap -n -p 139,445 --script smb-enum-shares 192.168.56.102
 ```
 
-Foram encontradas cinco pastas compartilhadas: `ADMIN$`, `IPC$`, `opt`, `print$` e `tmp`.
+Foram encontrados cinco compartilhamentos: `ADMIN$`, `IPC$`, `opt`, `print$` e `tmp`.
 
-O resultado indicou acesso anônimo de leitura e escrita para `IPC$` e `tmp`. Para conferir a pasta `tmp`, usei:
+O Nmap indicou acesso anônimo de leitura e escrita para `IPC$` e `tmp`. Para conferir o acesso à pasta `tmp`, executei:
 
 ```bash
 smbclient -N //192.168.56.102/tmp -c 'ls'
 ```
 
-A mensagem `Anonymous login successful` apareceu e consegui listar alguns arquivos sem informar usuário e senha. Não testei gravação ou alteração de arquivos.
+O terminal mostrou `Anonymous login successful` e permitiu listar arquivos sem informar usuário e senha. Não testei gravação ou alteração de arquivos. Portanto, o que foi confirmado diretamente foi a listagem anônima da pasta `tmp`.
 
-## 4. Primeiro teste com Medusa no FTP
-
-O Nmap tinha identificado o serviço FTP na porta 21. Antes do teste, conferi se a Medusa possuía o módulo FTP usando:
-
-```bash
-medusa -d
-```
-
-O módulo `ftp.mod` apareceu na lista.
-
-Depois criei uma lista pequena, apenas para o laboratório:
-
-```bash
-printf '%s\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
-```
-
-Comando utilizado:
-
-```bash
-medusa -h 192.168.56.102 -u msfadmin -P senhas-ftp.txt -M ftp -t 1 -f -v 4
-```
-
-O resultado foi:
-
-```text
-ACCOUNT FOUND: [ftp] Host: 192.168.56.102
-User: msfadmin Password: msfadmin [SUCCESS]
-```
-
-A Medusa encontrou a combinação usada no próprio laboratório: usuário `msfadmin` e senha `msfadmin`. O teste usou apenas uma conta e três senhas de exemplo.
-
-Esse teste mostrou como uma senha simples ou padrão pode ser descoberta quando o serviço permite várias tentativas de login. A lista de senhas foi criada localmente e não foi enviada ao GitHub.
-
-. Não apareceu uma mensagem de sucesso para o usuário `user`, então não vou afirmar que essa conta foi autenticada.
-
-Esse teste demonstra o password spraying: usar a mesma senha em mais de uma conta, em vez de testar várias senhas para um único usuário.
-
-## 6. O que aprendi
-
-- O Nmap ajuda a descobrir quais serviços estão disponíveis em uma máquina.
-- O SMB pode revelar informações e pastas compartilhadas.
-- Uma pasta compartilhada pode permitir acesso sem solicitar usuário e senha, dependendo de sua configuração.
-- A Medusa permite testar combinações de usuário e senha em serviços como FTP e SMB.
-- Senhas padrão e fáceis de adivinhar representam um risco.
-
-Também tentei listar usuários usando outro script do Nmap:
+Também executei:
 
 ```bash
 nmap -n -p 139,445 --script smb-enum-users 192.168.56.102
 ```
 
-O comando terminou, mas não retornou nomes de usuários. Portanto, essa tentativa não foi suficiente para identificar contas do servidor. Para continuar usando as ferramentas do curso, vou preparar uma lista pequena de contas locais do Metasploitable e depois utilizar o módulo SMB da Medusa.
+O comando terminou, mas não retornou nomes de usuários. Isso não significa que o servidor não tenha contas; apenas que essa tentativa não conseguiu listá-las.
 
-Também consultei algumas contas cadastradas no próprio Metasploitable com:
+Depois, no próprio Metasploitable, consultei as contas locais:
 
 ```bash
 grep -E 'msfadmin|user' /etc/passwd
 ```
 
-O resultado mostrou as contas `msfadmin` e `user`. Essa consulta mostra contas locais do Linux, mas ainda não confirma que ambas possam entrar pelo SMB.
+Foram encontradas as contas `msfadmin` e `user`. Essa consulta identifica contas locais do Linux, mas não garante, por si só, que todas estejam habilitadas para autenticação pelo SMB.
 
-## 7. Recomendações básicas
+## 4. Teste de autenticação FTP com Medusa
 
-- Trocar senhas padrão durante a instalação dos sistemas.
-- Utilizar senhas fortes e diferentes para cada serviço.
-- Desativar serviços que não são necessários.
-- Restringir o acesso às pastas compartilhadas.
-- Não permitir acesso anônimo quando não houver necessidade.
-- Manter sistemas e serviços atualizados.
-- Acompanhar tentativas de login que falharam.
+O Nmap identificou o FTP na porta 21. Primeiro, conferi os módulos disponíveis na Medusa:
 
-## 8. Situação do desafio
+```bash
+medusa -d
+```
+
+O módulo `ftp` estava disponível. Em seguida, criei uma lista pequena de senhas para o laboratório:
+
+```bash
+printf '%s\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
+```
+
+Executei o teste:
+
+```bash
+medusa -h 192.168.56.102 -u msfadmin -P senhas-ftp.txt -M ftp -t 1 -f -v 4
+```
+
+A Medusa retornou:
+
+```text
+ACCOUNT FOUND: [ftp] Host: 192.168.56.102
+User: msfadmin Password: msfadmin [SUCCESS]
+```
+
+A ferramenta encontrou a combinação `msfadmin` / `msfadmin`, que é uma credencial padrão do ambiente de laboratório. O teste utilizou uma conta e três senhas de exemplo. O arquivo com a lista foi criado localmente no Kali e não foi publicado no GitHub.
+
+Esse exercício mostrou como uma senha padrão pode permitir acesso a um serviço.
+
+## 5. Teste de password spraying no SMB
+
+Para este teste, criei uma lista com as duas contas locais identificadas anteriormente:
+
+```bash
+printf '%s\n' 'msfadmin' 'user' > usuarios-smb.txt
+```
+
+Usei uma única senha para testar as duas contas:
+
+```bash
+medusa -h 192.168.56.102 -U usuarios-smb.txt -p msfadmin -M smbnt -t 1 -v 4
+```
+
+A Medusa informou sucesso para a conta `msfadmin`:
+
+```text
+ACCOUNT FOUND: [smbnt] Host: 192.168.56.102
+User: msfadmin Password: msfadmin [SUCCESS (ADMIN$ - Access Allowed)]
+```
+
+O resultado confirmou a autenticação de `msfadmin` e o acesso ao compartilhamento administrativo `ADMIN$`. Não apareceu uma mensagem de sucesso para a conta `user`, portanto não considero essa conta autenticada.
+
+Esse tipo de teste é chamado de password spraying: usar uma mesma senha para testar mais de uma conta, em vez de testar várias senhas para um único usuário.
+
+## 6. Teste manual do formulário de autenticação no DVWA
+
+A aplicação DVWA estava disponível no Metasploitable, no endereço:
+
+```text
+http://192.168.56.102/dvwa/
+```
+
+Após acessar a aplicação, entrei na opção **Brute Force**. O formulário apresentava os campos `username` e `password`, além do botão `Login`.
+
+Fiz os seguintes testes manuais pelo navegador:
+
+- Com a credencial de laboratório `admin` / `password`, a aplicação exibiu a mensagem de sucesso: `Welcome to the password protected area admin`.
+- Com o usuário `admin` e a senha `teste`, a aplicação exibiu a mensagem: `Username and/or password incorrect.`.
+
+Também verifiquei que o formulário utilizava o método GET.
+
+### Sobre a tentativa de automatizar o formulário com Medusa
+
+Tentei utilizar o módulo `web-form` da Medusa, mas o DVWA depende de uma sessão autenticada e o teste automatizado exigia o envio correto do cookie da sessão. A primeira execução apresentou uma mensagem de sucesso que não pôde ser validada, pois a variável de sessão não estava carregada.
+
+Por esse motivo, não considero aquela saída uma autenticação confirmada e não apresento o teste web automatizado como concluído. Para manter o registro fiel ao que foi observado, o DVWA está documentado aqui como um teste manual.
+
+## 7. O que aprendi
+
+- O Nmap ajuda a identificar portas e serviços disponíveis em uma máquina.
+- O SMB pode revelar informações do servidor e compartilhamentos disponíveis.
+- Uma pasta pode permitir listagem sem autenticação, dependendo de sua configuração.
+- A Medusa permite testar credenciais em serviços como FTP e SMB.
+- Senhas padrão representam um risco quando não são alteradas.
+- Formulários web podem depender de sessões, o que precisa ser considerado em testes automatizados.
+- É importante registrar somente resultados que foram realmente confirmados.
+
+## 8. Recomendações básicas
+
+- Trocar senhas padrão e utilizar senhas fortes e exclusivas.
+- Desabilitar serviços que não são necessários.
+- Restringir o acesso às pastas compartilhadas e evitar acesso anônimo sem necessidade.
+- Desabilitar SMBv1 quando não for necessário.
+- Manter sistemas, servidores e aplicações atualizados.
+- Monitorar tentativas de autenticação e adotar medidas contra tentativas repetidas.
+- Manter ambientes de teste vulneráveis isolados da rede de produção.
+
+## 9. Situação das atividades
 
 | Atividade | Situação |
 |---|---|
 | Preparar Kali e Metasploitable no VirtualBox | Concluída |
-| Configurar a rede Host-Only | Concluída |
+| Configurar rede Host-Only | Concluída |
 | Identificar portas e serviços com Nmap | Concluída |
-| Fazer testes básicos de enumeração SMB | Concluída |
+| Realizar verificações básicas de SMB | Concluída |
 | Testar autenticação FTP com Medusa | Concluída |
-| Testar formulário web com DVWA | Não realizado |
-| Fazer password spraying em SMB | Concluída |
-
-O desafio permite adaptar os exercícios. Neste projeto, optei por demonstrar a preparação do laboratório, alguns testes com Nmap e SMB e um teste simples de autenticação FTP com Medusa. Não realizei o cenário de DVWA.
+| Realizar password spraying no SMB | Concluída |
+| Testar manualmente o formulário do DVWA | Concluída |
+| Automatizar o formulário web com Medusa | Não concluída; resultado não validado |
 
 ## Referências
 
