@@ -17,6 +17,9 @@ Os testes foram realizados no VirtualBox, entre o Kali Linux e o Metasploitable 
 | Rede das máquinas virtuais | Host-Only |
 | IP do Kali observado no laboratório | `192.168.56.101` |
 | IP do Metasploitable observado no laboratório | `192.168.56.102` |
+<img width="1759" height="709" alt="image" src="https://github.com/user-attachments/assets/fe5fa219-4217-434b-beae-9535270aa976" />
+<img width="1782" height="713" alt="image" src="https://github.com/user-attachments/assets/dc0b52ff-2959-476e-8b2d-c96bf9b3d6d7" />
+
 
 Os endereços IP são os observados durante os testes e podem mudar. Antes de repetir os comandos, confira os endereços com `ip addr`.
 
@@ -39,7 +42,9 @@ Resultado observado:
 | 80/tcp | HTTP | Apache httpd 2.2.8 |
 | 139/tcp e 445/tcp | SMB | Samba |
 
-Usei a opção `-n` para não realizar resolução DNS. Sem essa opção, o Nmap apresentou um erro durante a execução; com `-n`, o comando foi concluído. Isso contornou o problema observado, mas não significa que a causa tenha sido identificada.
+<img width="789" height="334" alt="{C66EB7AB-195C-45A3-82EB-A747AED0CCAC}" src="https://github.com/user-attachments/assets/fab23c38-b497-4548-88c2-d512d2300dd0" />
+
+Usei a opção `-n` para não realizar resolução DNS. Sem essa opção, o Nmap apresentou um erro durante a execução; com `-n`, o comando foi concluído. 
 
 O resultado ajudou a escolher os serviços para os próximos testes.
 
@@ -52,6 +57,7 @@ Como as portas 139 e 445 estavam abertas, fiz algumas verificações no serviço
 ```bash
 nmap -n -p 139,445 --script smb-protocols 192.168.56.102
 ```
+<img width="679" height="293" alt="{68EC36CB-C75F-4F88-8451-761D53268238}" src="https://github.com/user-attachments/assets/108c9e2a-e2f9-4855-b348-976ec173adc6" />
 
 O resultado indicou que o servidor aceita SMBv1, uma versão antiga do protocolo.
 
@@ -60,6 +66,7 @@ O resultado indicou que o servidor aceita SMBv1, uma versão antiga do protocolo
 ```bash
 nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
 ```
+<img width="683" height="323" alt="{B9F8FB57-F610-40E7-AE86-CE4C88409235}" src="https://github.com/user-attachments/assets/05f52a8d-a231-4856-8aff-223e6e21bb6a" />
 
 O teste identificou o nome da máquina como `metasploitable` e informou o Samba 3.0.20-Debian.
 
@@ -68,6 +75,8 @@ O teste identificou o nome da máquina como `metasploitable` e informou o Samba 
 ```bash
 nmap -n -p 139,445 --script smb-enum-shares 192.168.56.102
 ```
+<img width="769" height="869" alt="{E3B3FB1B-D76F-4D7F-88D7-AA947DD83124}" src="https://github.com/user-attachments/assets/e0324365-7800-4f8d-80d9-6e4f6547ccc3" />
+
 
 Foram encontrados cinco compartilhamentos: `ADMIN$`, `IPC$`, `opt`, `print$` e `tmp`.
 
@@ -76,6 +85,8 @@ O Nmap indicou acesso anônimo de leitura e escrita para `IPC$` e `tmp`. Para co
 ```bash
 smbclient -N //192.168.56.102/tmp -c 'ls'
 ```
+<img width="683" height="208" alt="{A9962A4A-2632-4D3D-9859-B71EFDB11F8F}" src="https://github.com/user-attachments/assets/feef8876-1fc9-4dbb-8fcb-4e4313498a7b" />
+
 
 O terminal mostrou `Anonymous login successful` e permitiu listar arquivos sem informar usuário e senha. Não testei gravação ou alteração de arquivos. Portanto, o que foi confirmado diretamente foi a listagem anônima da pasta `tmp`.
 
@@ -84,6 +95,8 @@ Também executei:
 ```bash
 nmap -n -p 139,445 --script smb-enum-users 192.168.56.102
 ```
+<img width="618" height="205" alt="{2662AC4B-ABE8-424F-B83A-5283A2282DCE}" src="https://github.com/user-attachments/assets/edc8283c-fdc1-4d0c-8bc6-c8adfc1c9f7a" />
+
 
 O comando terminou, mas não retornou nomes de usuários. Isso não significa que o servidor não tenha contas; apenas que essa tentativa não conseguiu listá-las.
 
@@ -102,6 +115,8 @@ O Nmap identificou o FTP na porta 21. Primeiro, conferi os módulos disponíveis
 ```bash
 medusa -d
 ```
+<img width="879" height="539" alt="{09A91A7A-FDE8-49F7-B4E2-851D48FBC553}" src="https://github.com/user-attachments/assets/24f6d1cc-0db8-4d3e-9544-a64380375ea8" />
+
 
 O módulo `ftp` estava disponível. Em seguida, criei uma lista pequena de senhas para o laboratório:
 
@@ -121,6 +136,7 @@ A Medusa retornou:
 ACCOUNT FOUND: [ftp] Host: 192.168.56.102
 User: msfadmin Password: msfadmin [SUCCESS]
 ```
+<img width="879" height="102" alt="{FD410B16-C594-4536-981D-5B807B918160}" src="https://github.com/user-attachments/assets/9849d0d6-41ba-43f0-9f09-a0062463f342" />
 
 A ferramenta encontrou a combinação `msfadmin` / `msfadmin`, que é uma credencial padrão do ambiente de laboratório. O teste utilizou uma conta e três senhas de exemplo. O arquivo com a lista foi criado localmente no Kali e não foi publicado no GitHub.
 
@@ -206,11 +222,3 @@ Por esse motivo, não considero aquela saída uma autenticação confirmada e n�
 | Realizar password spraying no SMB | Concluída |
 | Testar manualmente o formulário do DVWA | Concluída |
 | Automatizar o formulário web com Medusa | Não concluída; resultado não validado |
-
-## Referências
-
-- [Kali Linux](https://www.kali.org/)
-- [Medusa](http://www.foofus.net/jmk/medusa/medusa.html)
-- [Nmap](https://nmap.org/book/)
-- [DVWA](https://github.com/digininja/DVWA)
-- [GitHub Markdown](https://docs.github.com/pt/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax)
