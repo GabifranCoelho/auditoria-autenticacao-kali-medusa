@@ -126,6 +126,658 @@ O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a v
 
 Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
 
+### 6. Verificar as pastas compartilhadas
+
+Executei mais um teste para listar as pastas que o Metasploitable disponibiliza pela rede:
+
+```bash
+nmap -n -p 139,445 --script smb-enum-shares 192.168.56.102
+```
+
+O Nmap encontrou cinco compartilhamentos: `ADMIN# Auditoria de autenticação em ambiente controlado
+
+Projeto prático desenvolvido como atividade de aprendizagem da DIO. O objetivo é documentar a preparação de um laboratório isolado com Kali Linux e Metasploitable 2, a identificação de serviços e a avaliação controlada de mecanismos de autenticação com ferramentas como Medusa.
+
+> **Uso exclusivamente educacional:** execute os testes somente em máquinas próprias ou em ambientes para os quais exista autorização explícita. O Metasploitable 2 é intencionalmente vulnerável. Mantenha-o em uma rede virtual isolada, sem modo Bridge e sem encaminhamento de portas para redes externas.
+
+## Objetivos
+
+- Preparar um laboratório com máquinas virtuais no Oracle VirtualBox.
+- Identificar hosts, portas e serviços com Nmap.
+- Compreender ataques de força bruta e password spraying em ambiente de teste.
+- Utilizar o Medusa para auditoria controlada de autenticação.
+- Registrar procedimentos, evidências, resultados e limitações.
+- Relacionar os achados a medidas de prevenção.
+
+## Ambiente utilizado
+
+| Componente | Configuração observada |
+|---|---|
+| Hipervisor | Oracle VirtualBox 7.2.22 |
+| Máquina de auditoria | Kali Linux 2026.3, imagem pronta para VirtualBox (AMD64) |
+| Máquina-alvo | Metasploitable 2 |
+| Rede | Host-Only do VirtualBox |
+| IP do Kali | `192.168.56.101/24` |
+| IP do Metasploitable 2 | `192.168.56.102/24` |
+| Ferramenta de varredura | Nmap 7.991 (versão exibida no teste) |
+
+Os IPs acima pertencem à rede virtual Host-Only observada durante a prática. Eles podem mudar conforme o DHCP e a configuração do VirtualBox. Confirme-os antes de repetir qualquer comando com `ip addr`.
+
+### Arquitetura do laboratório
+
+- **Kali Linux:** máquina de auditoria, utilizada para executar Nmap e Medusa.
+- **Metasploitable 2:** máquina-alvo intencionalmente vulnerável.
+- **Host-Only:** rede virtual que permite comunicação entre as VMs e o hospedeiro, sem conectar diretamente o alvo à rede física.
+
+Não conecte o Metasploitable 2 em modo Bridge, não exponha suas portas à rede doméstica/institucional e não utilize contas ou senhas reais.
+
+## Etapas realizadas
+
+### 1. Preparação das máquinas virtuais
+
+- Kali Linux 2026.3 inicializado no VirtualBox.
+- Metasploitable 2 inicializado no VirtualBox.
+- Adaptadores configurados em Host-Only na mesma rede virtual.
+- Endereços observados: Kali `192.168.56.101/24`; Metasploitable 2 `192.168.56.102/24`.
+
+### 2. Identificação de serviços com Nmap
+
+Comando executado no Kali:
+
+```bash
+nmap -n -sV -p 21,22,80,445,139 192.168.56.102
+```
+
+Parâmetros:
+
+- `-n`: desabilita a resolução DNS durante a varredura.
+- `-sV`: tenta identificar serviços e versões.
+- `-p`: limita a varredura às portas informadas.
+
+Resultado observado:
+
+| Porta | Serviço | Identificação reportada pelo Nmap |
+|---|---|---|
+| 21/tcp | FTP | vsftpd 2.3.4 |
+| 22/tcp | SSH | OpenSSH 4.7p1 Debian 8ubuntu1 (protocol 2.0) |
+| 80/tcp | HTTP | Apache httpd 2.2.8 (Ubuntu) DAV/2 |
+| 139/tcp | NetBIOS/SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+| 445/tcp | SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+
+O Nmap também identificou o host como ativo e informou um endereço MAC associado a uma placa de rede virtual Oracle VirtualBox.
+
+**Interpretação:** a identificação de uma porta aberta e de um banner/versão é um indício para investigação. Isso, isoladamente, não comprova que o serviço esteja vulnerável nem que uma exploração seja possível. A versão apresentada pelo serviço também pode não refletir todos os patches aplicados.
+
+### 3. Observação sobre a resolução DNS do Nmap
+
+A primeira execução do scan terminou com uma asserção interna do Nmap (`massdns.cc`). A repetição com a opção `-n` foi concluída.
+
+A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
+
+
+### 4. Primeiro teste com SMB
+
+Depois de encontrar as portas 139 e 445 abertas, fiz um teste para descobrir qual versão do SMB o Metasploitable utiliza.
+
+Comando executado:
+
+```bash
+nmap -n -p 139,445 --script smb-protocols 192.168.56.102
+```
+
+O resultado mostrou:
+
+```text
+139/tcp open  netbios-ssn
+445/tcp open  microsoft-ds
+
+Host script results:
+| smb-protocols:
+|   dialects:
+|_    NT LM 0.12 (SMBv1) [dangerous, but default]
+```
+
+O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento de arquivos. Essa versão já não é recomendada para uso em ambientes atuais, pois possui problemas de segurança conhecidos.
+
+Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
+
+Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
+
+### 5. Ver informações do servidor SMB
+
+Depois de identificar que o servidor aceita SMBv1, executei outro comando para descobrir algumas informações da máquina:
+
+```bash
+nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
+```
+
+O resultado informou:
+
+- Sistema: Unix, com Samba 3.0.20-Debian.
+- Nome da máquina: `metasploitable`.
+- Domínio: `localdomain`.
+- Nome completo: `metasploitable.localdomain`.
+
+O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a varredura foi feita em 02/12/2026, o relógio da máquina parece estar atrasado.
+
+Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
+
+, `IPC# Auditoria de autenticação em ambiente controlado
+
+Projeto prático desenvolvido como atividade de aprendizagem da DIO. O objetivo é documentar a preparação de um laboratório isolado com Kali Linux e Metasploitable 2, a identificação de serviços e a avaliação controlada de mecanismos de autenticação com ferramentas como Medusa.
+
+> **Uso exclusivamente educacional:** execute os testes somente em máquinas próprias ou em ambientes para os quais exista autorização explícita. O Metasploitable 2 é intencionalmente vulnerável. Mantenha-o em uma rede virtual isolada, sem modo Bridge e sem encaminhamento de portas para redes externas.
+
+## Objetivos
+
+- Preparar um laboratório com máquinas virtuais no Oracle VirtualBox.
+- Identificar hosts, portas e serviços com Nmap.
+- Compreender ataques de força bruta e password spraying em ambiente de teste.
+- Utilizar o Medusa para auditoria controlada de autenticação.
+- Registrar procedimentos, evidências, resultados e limitações.
+- Relacionar os achados a medidas de prevenção.
+
+## Ambiente utilizado
+
+| Componente | Configuração observada |
+|---|---|
+| Hipervisor | Oracle VirtualBox 7.2.22 |
+| Máquina de auditoria | Kali Linux 2026.3, imagem pronta para VirtualBox (AMD64) |
+| Máquina-alvo | Metasploitable 2 |
+| Rede | Host-Only do VirtualBox |
+| IP do Kali | `192.168.56.101/24` |
+| IP do Metasploitable 2 | `192.168.56.102/24` |
+| Ferramenta de varredura | Nmap 7.991 (versão exibida no teste) |
+
+Os IPs acima pertencem à rede virtual Host-Only observada durante a prática. Eles podem mudar conforme o DHCP e a configuração do VirtualBox. Confirme-os antes de repetir qualquer comando com `ip addr`.
+
+### Arquitetura do laboratório
+
+- **Kali Linux:** máquina de auditoria, utilizada para executar Nmap e Medusa.
+- **Metasploitable 2:** máquina-alvo intencionalmente vulnerável.
+- **Host-Only:** rede virtual que permite comunicação entre as VMs e o hospedeiro, sem conectar diretamente o alvo à rede física.
+
+Não conecte o Metasploitable 2 em modo Bridge, não exponha suas portas à rede doméstica/institucional e não utilize contas ou senhas reais.
+
+## Etapas realizadas
+
+### 1. Preparação das máquinas virtuais
+
+- Kali Linux 2026.3 inicializado no VirtualBox.
+- Metasploitable 2 inicializado no VirtualBox.
+- Adaptadores configurados em Host-Only na mesma rede virtual.
+- Endereços observados: Kali `192.168.56.101/24`; Metasploitable 2 `192.168.56.102/24`.
+
+### 2. Identificação de serviços com Nmap
+
+Comando executado no Kali:
+
+```bash
+nmap -n -sV -p 21,22,80,445,139 192.168.56.102
+```
+
+Parâmetros:
+
+- `-n`: desabilita a resolução DNS durante a varredura.
+- `-sV`: tenta identificar serviços e versões.
+- `-p`: limita a varredura às portas informadas.
+
+Resultado observado:
+
+| Porta | Serviço | Identificação reportada pelo Nmap |
+|---|---|---|
+| 21/tcp | FTP | vsftpd 2.3.4 |
+| 22/tcp | SSH | OpenSSH 4.7p1 Debian 8ubuntu1 (protocol 2.0) |
+| 80/tcp | HTTP | Apache httpd 2.2.8 (Ubuntu) DAV/2 |
+| 139/tcp | NetBIOS/SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+| 445/tcp | SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+
+O Nmap também identificou o host como ativo e informou um endereço MAC associado a uma placa de rede virtual Oracle VirtualBox.
+
+**Interpretação:** a identificação de uma porta aberta e de um banner/versão é um indício para investigação. Isso, isoladamente, não comprova que o serviço esteja vulnerável nem que uma exploração seja possível. A versão apresentada pelo serviço também pode não refletir todos os patches aplicados.
+
+### 3. Observação sobre a resolução DNS do Nmap
+
+A primeira execução do scan terminou com uma asserção interna do Nmap (`massdns.cc`). A repetição com a opção `-n` foi concluída.
+
+A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
+
+
+### 4. Primeiro teste com SMB
+
+Depois de encontrar as portas 139 e 445 abertas, fiz um teste para descobrir qual versão do SMB o Metasploitable utiliza.
+
+Comando executado:
+
+```bash
+nmap -n -p 139,445 --script smb-protocols 192.168.56.102
+```
+
+O resultado mostrou:
+
+```text
+139/tcp open  netbios-ssn
+445/tcp open  microsoft-ds
+
+Host script results:
+| smb-protocols:
+|   dialects:
+|_    NT LM 0.12 (SMBv1) [dangerous, but default]
+```
+
+O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento de arquivos. Essa versão já não é recomendada para uso em ambientes atuais, pois possui problemas de segurança conhecidos.
+
+Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
+
+Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
+
+### 5. Ver informações do servidor SMB
+
+Depois de identificar que o servidor aceita SMBv1, executei outro comando para descobrir algumas informações da máquina:
+
+```bash
+nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
+```
+
+O resultado informou:
+
+- Sistema: Unix, com Samba 3.0.20-Debian.
+- Nome da máquina: `metasploitable`.
+- Domínio: `localdomain`.
+- Nome completo: `metasploitable.localdomain`.
+
+O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a varredura foi feita em 02/12/2026, o relógio da máquina parece estar atrasado.
+
+Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
+
+, `opt`, `print# Auditoria de autenticação em ambiente controlado
+
+Projeto prático desenvolvido como atividade de aprendizagem da DIO. O objetivo é documentar a preparação de um laboratório isolado com Kali Linux e Metasploitable 2, a identificação de serviços e a avaliação controlada de mecanismos de autenticação com ferramentas como Medusa.
+
+> **Uso exclusivamente educacional:** execute os testes somente em máquinas próprias ou em ambientes para os quais exista autorização explícita. O Metasploitable 2 é intencionalmente vulnerável. Mantenha-o em uma rede virtual isolada, sem modo Bridge e sem encaminhamento de portas para redes externas.
+
+## Objetivos
+
+- Preparar um laboratório com máquinas virtuais no Oracle VirtualBox.
+- Identificar hosts, portas e serviços com Nmap.
+- Compreender ataques de força bruta e password spraying em ambiente de teste.
+- Utilizar o Medusa para auditoria controlada de autenticação.
+- Registrar procedimentos, evidências, resultados e limitações.
+- Relacionar os achados a medidas de prevenção.
+
+## Ambiente utilizado
+
+| Componente | Configuração observada |
+|---|---|
+| Hipervisor | Oracle VirtualBox 7.2.22 |
+| Máquina de auditoria | Kali Linux 2026.3, imagem pronta para VirtualBox (AMD64) |
+| Máquina-alvo | Metasploitable 2 |
+| Rede | Host-Only do VirtualBox |
+| IP do Kali | `192.168.56.101/24` |
+| IP do Metasploitable 2 | `192.168.56.102/24` |
+| Ferramenta de varredura | Nmap 7.991 (versão exibida no teste) |
+
+Os IPs acima pertencem à rede virtual Host-Only observada durante a prática. Eles podem mudar conforme o DHCP e a configuração do VirtualBox. Confirme-os antes de repetir qualquer comando com `ip addr`.
+
+### Arquitetura do laboratório
+
+- **Kali Linux:** máquina de auditoria, utilizada para executar Nmap e Medusa.
+- **Metasploitable 2:** máquina-alvo intencionalmente vulnerável.
+- **Host-Only:** rede virtual que permite comunicação entre as VMs e o hospedeiro, sem conectar diretamente o alvo à rede física.
+
+Não conecte o Metasploitable 2 em modo Bridge, não exponha suas portas à rede doméstica/institucional e não utilize contas ou senhas reais.
+
+## Etapas realizadas
+
+### 1. Preparação das máquinas virtuais
+
+- Kali Linux 2026.3 inicializado no VirtualBox.
+- Metasploitable 2 inicializado no VirtualBox.
+- Adaptadores configurados em Host-Only na mesma rede virtual.
+- Endereços observados: Kali `192.168.56.101/24`; Metasploitable 2 `192.168.56.102/24`.
+
+### 2. Identificação de serviços com Nmap
+
+Comando executado no Kali:
+
+```bash
+nmap -n -sV -p 21,22,80,445,139 192.168.56.102
+```
+
+Parâmetros:
+
+- `-n`: desabilita a resolução DNS durante a varredura.
+- `-sV`: tenta identificar serviços e versões.
+- `-p`: limita a varredura às portas informadas.
+
+Resultado observado:
+
+| Porta | Serviço | Identificação reportada pelo Nmap |
+|---|---|---|
+| 21/tcp | FTP | vsftpd 2.3.4 |
+| 22/tcp | SSH | OpenSSH 4.7p1 Debian 8ubuntu1 (protocol 2.0) |
+| 80/tcp | HTTP | Apache httpd 2.2.8 (Ubuntu) DAV/2 |
+| 139/tcp | NetBIOS/SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+| 445/tcp | SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+
+O Nmap também identificou o host como ativo e informou um endereço MAC associado a uma placa de rede virtual Oracle VirtualBox.
+
+**Interpretação:** a identificação de uma porta aberta e de um banner/versão é um indício para investigação. Isso, isoladamente, não comprova que o serviço esteja vulnerável nem que uma exploração seja possível. A versão apresentada pelo serviço também pode não refletir todos os patches aplicados.
+
+### 3. Observação sobre a resolução DNS do Nmap
+
+A primeira execução do scan terminou com uma asserção interna do Nmap (`massdns.cc`). A repetição com a opção `-n` foi concluída.
+
+A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
+
+
+### 4. Primeiro teste com SMB
+
+Depois de encontrar as portas 139 e 445 abertas, fiz um teste para descobrir qual versão do SMB o Metasploitable utiliza.
+
+Comando executado:
+
+```bash
+nmap -n -p 139,445 --script smb-protocols 192.168.56.102
+```
+
+O resultado mostrou:
+
+```text
+139/tcp open  netbios-ssn
+445/tcp open  microsoft-ds
+
+Host script results:
+| smb-protocols:
+|   dialects:
+|_    NT LM 0.12 (SMBv1) [dangerous, but default]
+```
+
+O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento de arquivos. Essa versão já não é recomendada para uso em ambientes atuais, pois possui problemas de segurança conhecidos.
+
+Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
+
+Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
+
+### 5. Ver informações do servidor SMB
+
+Depois de identificar que o servidor aceita SMBv1, executei outro comando para descobrir algumas informações da máquina:
+
+```bash
+nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
+```
+
+O resultado informou:
+
+- Sistema: Unix, com Samba 3.0.20-Debian.
+- Nome da máquina: `metasploitable`.
+- Domínio: `localdomain`.
+- Nome completo: `metasploitable.localdomain`.
+
+O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a varredura foi feita em 02/12/2026, o relógio da máquina parece estar atrasado.
+
+Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
+
+ e `tmp`. O resultado indicou acesso anônimo de leitura e escrita para `IPC# Auditoria de autenticação em ambiente controlado
+
+Projeto prático desenvolvido como atividade de aprendizagem da DIO. O objetivo é documentar a preparação de um laboratório isolado com Kali Linux e Metasploitable 2, a identificação de serviços e a avaliação controlada de mecanismos de autenticação com ferramentas como Medusa.
+
+> **Uso exclusivamente educacional:** execute os testes somente em máquinas próprias ou em ambientes para os quais exista autorização explícita. O Metasploitable 2 é intencionalmente vulnerável. Mantenha-o em uma rede virtual isolada, sem modo Bridge e sem encaminhamento de portas para redes externas.
+
+## Objetivos
+
+- Preparar um laboratório com máquinas virtuais no Oracle VirtualBox.
+- Identificar hosts, portas e serviços com Nmap.
+- Compreender ataques de força bruta e password spraying em ambiente de teste.
+- Utilizar o Medusa para auditoria controlada de autenticação.
+- Registrar procedimentos, evidências, resultados e limitações.
+- Relacionar os achados a medidas de prevenção.
+
+## Ambiente utilizado
+
+| Componente | Configuração observada |
+|---|---|
+| Hipervisor | Oracle VirtualBox 7.2.22 |
+| Máquina de auditoria | Kali Linux 2026.3, imagem pronta para VirtualBox (AMD64) |
+| Máquina-alvo | Metasploitable 2 |
+| Rede | Host-Only do VirtualBox |
+| IP do Kali | `192.168.56.101/24` |
+| IP do Metasploitable 2 | `192.168.56.102/24` |
+| Ferramenta de varredura | Nmap 7.991 (versão exibida no teste) |
+
+Os IPs acima pertencem à rede virtual Host-Only observada durante a prática. Eles podem mudar conforme o DHCP e a configuração do VirtualBox. Confirme-os antes de repetir qualquer comando com `ip addr`.
+
+### Arquitetura do laboratório
+
+- **Kali Linux:** máquina de auditoria, utilizada para executar Nmap e Medusa.
+- **Metasploitable 2:** máquina-alvo intencionalmente vulnerável.
+- **Host-Only:** rede virtual que permite comunicação entre as VMs e o hospedeiro, sem conectar diretamente o alvo à rede física.
+
+Não conecte o Metasploitable 2 em modo Bridge, não exponha suas portas à rede doméstica/institucional e não utilize contas ou senhas reais.
+
+## Etapas realizadas
+
+### 1. Preparação das máquinas virtuais
+
+- Kali Linux 2026.3 inicializado no VirtualBox.
+- Metasploitable 2 inicializado no VirtualBox.
+- Adaptadores configurados em Host-Only na mesma rede virtual.
+- Endereços observados: Kali `192.168.56.101/24`; Metasploitable 2 `192.168.56.102/24`.
+
+### 2. Identificação de serviços com Nmap
+
+Comando executado no Kali:
+
+```bash
+nmap -n -sV -p 21,22,80,445,139 192.168.56.102
+```
+
+Parâmetros:
+
+- `-n`: desabilita a resolução DNS durante a varredura.
+- `-sV`: tenta identificar serviços e versões.
+- `-p`: limita a varredura às portas informadas.
+
+Resultado observado:
+
+| Porta | Serviço | Identificação reportada pelo Nmap |
+|---|---|---|
+| 21/tcp | FTP | vsftpd 2.3.4 |
+| 22/tcp | SSH | OpenSSH 4.7p1 Debian 8ubuntu1 (protocol 2.0) |
+| 80/tcp | HTTP | Apache httpd 2.2.8 (Ubuntu) DAV/2 |
+| 139/tcp | NetBIOS/SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+| 445/tcp | SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+
+O Nmap também identificou o host como ativo e informou um endereço MAC associado a uma placa de rede virtual Oracle VirtualBox.
+
+**Interpretação:** a identificação de uma porta aberta e de um banner/versão é um indício para investigação. Isso, isoladamente, não comprova que o serviço esteja vulnerável nem que uma exploração seja possível. A versão apresentada pelo serviço também pode não refletir todos os patches aplicados.
+
+### 3. Observação sobre a resolução DNS do Nmap
+
+A primeira execução do scan terminou com uma asserção interna do Nmap (`massdns.cc`). A repetição com a opção `-n` foi concluída.
+
+A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
+
+
+### 4. Primeiro teste com SMB
+
+Depois de encontrar as portas 139 e 445 abertas, fiz um teste para descobrir qual versão do SMB o Metasploitable utiliza.
+
+Comando executado:
+
+```bash
+nmap -n -p 139,445 --script smb-protocols 192.168.56.102
+```
+
+O resultado mostrou:
+
+```text
+139/tcp open  netbios-ssn
+445/tcp open  microsoft-ds
+
+Host script results:
+| smb-protocols:
+|   dialects:
+|_    NT LM 0.12 (SMBv1) [dangerous, but default]
+```
+
+O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento de arquivos. Essa versão já não é recomendada para uso em ambientes atuais, pois possui problemas de segurança conhecidos.
+
+Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
+
+Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
+
+### 5. Ver informações do servidor SMB
+
+Depois de identificar que o servidor aceita SMBv1, executei outro comando para descobrir algumas informações da máquina:
+
+```bash
+nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
+```
+
+O resultado informou:
+
+- Sistema: Unix, com Samba 3.0.20-Debian.
+- Nome da máquina: `metasploitable`.
+- Domínio: `localdomain`.
+- Nome completo: `metasploitable.localdomain`.
+
+O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a varredura foi feita em 02/12/2026, o relógio da máquina parece estar atrasado.
+
+Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
+
+ e `tmp`, ou seja, o teste não precisou informar um usuário e uma senha para obter essa indicação.
+
+O compartilhamento `tmp` merece atenção, pois aparece com acesso anônimo de leitura e escrita. Ainda precisamos confirmar esse acesso com um teste separado. No caso do `IPC# Auditoria de autenticação em ambiente controlado
+
+Projeto prático desenvolvido como atividade de aprendizagem da DIO. O objetivo é documentar a preparação de um laboratório isolado com Kali Linux e Metasploitable 2, a identificação de serviços e a avaliação controlada de mecanismos de autenticação com ferramentas como Medusa.
+
+> **Uso exclusivamente educacional:** execute os testes somente em máquinas próprias ou em ambientes para os quais exista autorização explícita. O Metasploitable 2 é intencionalmente vulnerável. Mantenha-o em uma rede virtual isolada, sem modo Bridge e sem encaminhamento de portas para redes externas.
+
+## Objetivos
+
+- Preparar um laboratório com máquinas virtuais no Oracle VirtualBox.
+- Identificar hosts, portas e serviços com Nmap.
+- Compreender ataques de força bruta e password spraying em ambiente de teste.
+- Utilizar o Medusa para auditoria controlada de autenticação.
+- Registrar procedimentos, evidências, resultados e limitações.
+- Relacionar os achados a medidas de prevenção.
+
+## Ambiente utilizado
+
+| Componente | Configuração observada |
+|---|---|
+| Hipervisor | Oracle VirtualBox 7.2.22 |
+| Máquina de auditoria | Kali Linux 2026.3, imagem pronta para VirtualBox (AMD64) |
+| Máquina-alvo | Metasploitable 2 |
+| Rede | Host-Only do VirtualBox |
+| IP do Kali | `192.168.56.101/24` |
+| IP do Metasploitable 2 | `192.168.56.102/24` |
+| Ferramenta de varredura | Nmap 7.991 (versão exibida no teste) |
+
+Os IPs acima pertencem à rede virtual Host-Only observada durante a prática. Eles podem mudar conforme o DHCP e a configuração do VirtualBox. Confirme-os antes de repetir qualquer comando com `ip addr`.
+
+### Arquitetura do laboratório
+
+- **Kali Linux:** máquina de auditoria, utilizada para executar Nmap e Medusa.
+- **Metasploitable 2:** máquina-alvo intencionalmente vulnerável.
+- **Host-Only:** rede virtual que permite comunicação entre as VMs e o hospedeiro, sem conectar diretamente o alvo à rede física.
+
+Não conecte o Metasploitable 2 em modo Bridge, não exponha suas portas à rede doméstica/institucional e não utilize contas ou senhas reais.
+
+## Etapas realizadas
+
+### 1. Preparação das máquinas virtuais
+
+- Kali Linux 2026.3 inicializado no VirtualBox.
+- Metasploitable 2 inicializado no VirtualBox.
+- Adaptadores configurados em Host-Only na mesma rede virtual.
+- Endereços observados: Kali `192.168.56.101/24`; Metasploitable 2 `192.168.56.102/24`.
+
+### 2. Identificação de serviços com Nmap
+
+Comando executado no Kali:
+
+```bash
+nmap -n -sV -p 21,22,80,445,139 192.168.56.102
+```
+
+Parâmetros:
+
+- `-n`: desabilita a resolução DNS durante a varredura.
+- `-sV`: tenta identificar serviços e versões.
+- `-p`: limita a varredura às portas informadas.
+
+Resultado observado:
+
+| Porta | Serviço | Identificação reportada pelo Nmap |
+|---|---|---|
+| 21/tcp | FTP | vsftpd 2.3.4 |
+| 22/tcp | SSH | OpenSSH 4.7p1 Debian 8ubuntu1 (protocol 2.0) |
+| 80/tcp | HTTP | Apache httpd 2.2.8 (Ubuntu) DAV/2 |
+| 139/tcp | NetBIOS/SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+| 445/tcp | SMB | Samba smbd 3.X–4.X (WORKGROUP) |
+
+O Nmap também identificou o host como ativo e informou um endereço MAC associado a uma placa de rede virtual Oracle VirtualBox.
+
+**Interpretação:** a identificação de uma porta aberta e de um banner/versão é um indício para investigação. Isso, isoladamente, não comprova que o serviço esteja vulnerável nem que uma exploração seja possível. A versão apresentada pelo serviço também pode não refletir todos os patches aplicados.
+
+### 3. Observação sobre a resolução DNS do Nmap
+
+A primeira execução do scan terminou com uma asserção interna do Nmap (`massdns.cc`). A repetição com a opção `-n` foi concluída.
+
+A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
+
+
+### 4. Primeiro teste com SMB
+
+Depois de encontrar as portas 139 e 445 abertas, fiz um teste para descobrir qual versão do SMB o Metasploitable utiliza.
+
+Comando executado:
+
+```bash
+nmap -n -p 139,445 --script smb-protocols 192.168.56.102
+```
+
+O resultado mostrou:
+
+```text
+139/tcp open  netbios-ssn
+445/tcp open  microsoft-ds
+
+Host script results:
+| smb-protocols:
+|   dialects:
+|_    NT LM 0.12 (SMBv1) [dangerous, but default]
+```
+
+O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento de arquivos. Essa versão já não é recomendada para uso em ambientes atuais, pois possui problemas de segurança conhecidos.
+
+Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
+
+Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
+
+### 5. Ver informações do servidor SMB
+
+Depois de identificar que o servidor aceita SMBv1, executei outro comando para descobrir algumas informações da máquina:
+
+```bash
+nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
+```
+
+O resultado informou:
+
+- Sistema: Unix, com Samba 3.0.20-Debian.
+- Nome da máquina: `metasploitable`.
+- Domínio: `localdomain`.
+- Nome completo: `metasploitable.localdomain`.
+
+O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a varredura foi feita em 02/12/2026, o relógio da máquina parece estar atrasado.
+
+Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
+
+, por ser um compartilhamento especial usado para comunicação entre serviços, a indicação do Nmap não deve ser interpretada automaticamente como permissão para gravar arquivos comuns.
+
 ## Plano de testes e status
 
 Os cenários abaixo só devem ser marcados como concluídos depois da execução e do registro de evidências reais.
@@ -137,7 +789,7 @@ Os cenários abaixo só devem ser marcados como concluídos depois da execução
 | Identificar portas e serviços com Nmap | Concluído | Resultado do primeiro scan |
 | Descobrir a versão do SMB | Concluído | Resultado do script smb-protocols |
 | Descobrir informações do servidor SMB | Concluído | Resultado do script smb-os-discovery |
-| Verificar as pastas compartilhadas | Pendente | Resultado do script smb-enum-shares |
+| Listar as pastas compartilhadas | Concluído | Resultado do script smb-enum-shares |\n| Confirmar o acesso anônimo às pastas | Pendente | Teste separado de leitura e gravação em arquivo de teste |
 | Preparar contas fictícias e uma wordlist pequena | Pendente | Descrição dos dados criados para o teste |
 | Testar autenticação FTP com Medusa | Pendente | Comando e resultado do teste |
 | Fazer um teste de password spraying em SMB | Pendente | Resultado com contas fictícias |
