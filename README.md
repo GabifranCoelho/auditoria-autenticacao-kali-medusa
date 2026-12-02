@@ -171,7 +171,8 @@ Os cenários abaixo só devem ser marcados como concluídos depois da execução
 ├── README.md
 ├── docs/
 │   ├── ambiente.md
-│   └── nmap.md
+│   ├── nmap.md
+│   └── smb.md
 ├── evidencias/
 │   └── README.md
 ├── wordlists/
