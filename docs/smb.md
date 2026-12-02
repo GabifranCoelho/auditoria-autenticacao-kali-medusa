@@ -65,6 +65,18 @@ Também foi possível listar alguns arquivos e diretórios, como `4531.jsvc_up`,
 
 Isso confirmou que a listagem da pasta `tmp` pode ser feita sem informar usuário e senha. Não testei a gravação ou alteração de arquivos.
 
+## 5. Tentativa de listar usuários
+
+Também tentei identificar usuários com este comando:
+
+```bash
+nmap -n -p 139,445 --script smb-enum-users 192.168.56.102
+```
+
+O comando foi executado, mas o Nmap não apresentou nomes de usuários. Isso não quer dizer que o servidor não tenha contas; apenas não conseguimos listá-las usando esse teste.
+
+Como próxima tentativa, vou verificar se a ferramenta `enum4linux` está disponível no Kali.
+
 ## O que aprendi
 
 O teste mostrou que é importante verificar como as pastas compartilhadas estão configuradas. Em uma rede real, deixar pastas disponíveis sem autenticação pode permitir que pessoas não autorizadas vejam arquivos.
