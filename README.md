@@ -79,7 +79,9 @@ A primeira execução do scan terminou com uma asserção interna do Nmap (`mass
 A opção `-n` evita consultas de resolução de nomes. O resultado indica que desabilitar a resolução DNS contornou o erro observado naquele teste, mas não comprova a causa raiz da falha.
 
 
-### 4. Enumeração inicial do protocolo SMB
+### 4. Primeiro teste com SMB
+
+Depois de encontrar as portas 139 e 445 abertas, fiz um teste para descobrir qual versão do SMB o Metasploitable utiliza.
 
 Comando executado:
 
@@ -87,7 +89,7 @@ Comando executado:
 nmap -n -p 139,445 --script smb-protocols 192.168.56.102
 ```
 
-Resultado observado:
+O resultado mostrou:
 
 ```text
 139/tcp open  netbios-ssn
@@ -99,11 +101,11 @@ Host script results:
 |_    NT LM 0.12 (SMBv1) [dangerous, but default]
 ```
 
-**Interpretação:** o script `smb-protocols` identificou suporte ao dialeto `NT LM 0.12`, correspondente ao SMBv1. Trata-se de um protocolo legado que deve ser desabilitado em ambientes atuais quando não houver necessidade de compatibilidade. A presença de SMBv1, isoladamente, não comprova uma vulnerabilidade específica nem confirma a presença de MS17-010/EternalBlue.
+O teste identificou o SMBv1, uma versão antiga do protocolo de compartilhamento de arquivos. Essa versão já não é recomendada para uso em ambientes atuais, pois possui problemas de segurança conhecidos.
 
-As portas 139/TCP e 445/TCP permaneceram abertas. O resultado ainda não informa quais compartilhamentos existem nem quais usuários podem ser enumerados.
+Isso não quer dizer que encontramos uma falha específica no servidor. Por enquanto, apenas descobrimos que ele aceita SMBv1.
 
-**Próxima atividade:** coletar informações do sistema/ambiente SMB com `smb-os-discovery` e, em seguida, investigar compartilhamentos com `smb-enum-shares`.
+Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
 
 ## Plano de testes e status
 
@@ -114,7 +116,7 @@ Os cenários abaixo só devem ser marcados como concluídos depois da execução
 | Preparar Kali e Metasploitable 2 | Concluído | Capturas das VMs e configuração Host-Only |
 | Confirmar endereços IP e comunicação | Concluído | Saída de `ip addr` e teste de conectividade |
 | Identificar portas e versões com Nmap | Concluído | Comando e saída do scan descrito acima |
-| Enumerar protocolos e compartilhamentos SMB | Pendente | Comandos, saídas sanitizadas e interpretação |
+| Identificar a versão do SMB | Concluído | Resultado do script smb-protocols |\n| Identificar informações do servidor e pastas compartilhadas | Pendente | Comandos e resultados dos próximos testes |
 | Preparar contas fictícias e wordlist pequena | Pendente | Descrição da massa de teste, sem credenciais reais |
 | Auditar autenticação FTP com Medusa | Pendente | Parâmetros usados, resultado e limites do teste |
 | Simular password spraying em SMB | Pendente | Escopo, contas fictícias, baixa taxa e resultado |
