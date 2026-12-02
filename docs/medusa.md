@@ -17,7 +17,7 @@ Esse comando mostrou os módulos disponíveis e confirmei que o módulo `ftp` es
 Para o teste, criei um arquivo com três senhas:
 
 ```bash
-printf '%s\\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
+printf '%s\n' '123456' 'password' 'msfadmin' > senhas-ftp.txt
 ```
 
 O arquivo foi criado apenas no Kali para esta atividade e não foi enviado ao GitHub.
