@@ -125,6 +125,14 @@ nmap -n -p 139,445 --script smb-enum-users 192.168.56.102
 
 O comando terminou, mas não retornou nomes de usuários. Portanto, essa tentativa não foi suficiente para identificar contas do servidor. Para continuar usando as ferramentas do curso, vou preparar uma lista pequena de contas locais do Metasploitable e depois utilizar o módulo SMB da Medusa.
 
+Também consultei algumas contas cadastradas no próprio Metasploitable com:
+
+```bash
+grep -E 'msfadmin|user' /etc/passwd
+```
+
+O resultado mostrou as contas `msfadmin` e `user`. Essa consulta mostra contas locais do Linux, mas ainda não confirma que ambas possam entrar pelo SMB.
+
 ## 6. Recomendações básicas
 
 - Trocar senhas padrão durante a instalação dos sistemas.
