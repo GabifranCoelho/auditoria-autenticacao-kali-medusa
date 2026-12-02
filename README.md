@@ -107,6 +107,25 @@ Isso não quer dizer que encontramos uma falha específica no servidor. Por enqu
 
 Ainda falta descobrir quais pastas estão compartilhadas e quais informações o servidor permite consultar. Esse será o próximo passo.
 
+### 5. Ver informações do servidor SMB
+
+Depois de identificar que o servidor aceita SMBv1, executei outro comando para descobrir algumas informações da máquina:
+
+```bash
+nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
+```
+
+O resultado informou:
+
+- Sistema: Unix, com Samba 3.0.20-Debian.
+- Nome da máquina: `metasploitable`.
+- Domínio: `localdomain`.
+- Nome completo: `metasploitable.localdomain`.
+
+O teste também mostrou o horário configurado no servidor: 29/11/2026. Como a varredura foi feita em 02/12/2026, o relógio da máquina parece estar atrasado.
+
+Com isso, conseguimos conhecer melhor a máquina que estamos testando. Ainda falta verificar quais pastas ela compartilha. Esse será o próximo teste.
+
 ## Plano de testes e status
 
 Os cenários abaixo só devem ser marcados como concluídos depois da execução e do registro de evidências reais.
@@ -116,7 +135,7 @@ Os cenários abaixo só devem ser marcados como concluídos depois da execução
 | Preparar Kali e Metasploitable 2 | Concluído | Capturas das VMs e configuração Host-Only |
 | Confirmar endereços IP e comunicação | Concluído | Saída de `ip addr` e teste de conectividade |
 | Identificar portas e versões com Nmap | Concluído | Comando e saída do scan descrito acima |
-| Identificar a versão do SMB | Concluído | Resultado do script smb-protocols |\n| Identificar informações do servidor e pastas compartilhadas | Pendente | Comandos e resultados dos próximos testes |
+| Identificar a versão do SMB | Concluído | Resultado do script smb-protocols |\n| Identificar informações do servidor SMB | Concluído | Resultado do script smb-os-discovery |\n| Verificar as pastas compartilhadas | Pendente | Resultado do script smb-enum-shares |
 | Preparar contas fictícias e wordlist pequena | Pendente | Descrição da massa de teste, sem credenciais reais |
 | Auditar autenticação FTP com Medusa | Pendente | Parâmetros usados, resultado e limites do teste |
 | Simular password spraying em SMB | Pendente | Escopo, contas fictícias, baixa taxa e resultado |
