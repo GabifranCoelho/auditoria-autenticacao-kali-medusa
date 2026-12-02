@@ -132,15 +132,17 @@ Os cenários abaixo só devem ser marcados como concluídos depois da execução
 
 | Cenário | Status | Evidência a registrar |
 |---|---|---|
-| Preparar Kali e Metasploitable 2 | Concluído | Capturas das VMs e configuração Host-Only |
-| Confirmar endereços IP e comunicação | Concluído | Saída de `ip addr` e teste de conectividade |
-| Identificar portas e versões com Nmap | Concluído | Comando e saída do scan descrito acima |
-| Identificar a versão do SMB | Concluído | Resultado do script smb-protocols |\n| Identificar informações do servidor SMB | Concluído | Resultado do script smb-os-discovery |\n| Verificar as pastas compartilhadas | Pendente | Resultado do script smb-enum-shares |
-| Preparar contas fictícias e wordlist pequena | Pendente | Descrição da massa de teste, sem credenciais reais |
-| Auditar autenticação FTP com Medusa | Pendente | Parâmetros usados, resultado e limites do teste |
-| Simular password spraying em SMB | Pendente | Escopo, contas fictícias, baixa taxa e resultado |
-| Configurar DVWA e automatizar teste de formulário | Pendente / opcional | Nível de segurança, configuração e resultado |
-| Consolidar recomendações de mitigação | Em elaboração | Relação entre achados e controles preventivos |
+| Preparar Kali e Metasploitable 2 | Concluído | Configuração das VMs |
+| Confirmar os IPs e a comunicação | Concluído | Endereços das duas máquinas |
+| Identificar portas e serviços com Nmap | Concluído | Resultado do primeiro scan |
+| Descobrir a versão do SMB | Concluído | Resultado do script smb-protocols |
+| Descobrir informações do servidor SMB | Concluído | Resultado do script smb-os-discovery |
+| Verificar as pastas compartilhadas | Pendente | Resultado do script smb-enum-shares |
+| Preparar contas fictícias e uma wordlist pequena | Pendente | Descrição dos dados criados para o teste |
+| Testar autenticação FTP com Medusa | Pendente | Comando e resultado do teste |
+| Fazer um teste de password spraying em SMB | Pendente | Resultado com contas fictícias |
+| Configurar o DVWA e testar o formulário | Pendente / opcional | Capturas e resultado |
+| Registrar as recomendações de proteção | Em andamento | Medidas relacionadas aos resultados |
 
 ## Ferramentas abordadas
 
