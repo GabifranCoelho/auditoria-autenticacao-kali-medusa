@@ -1,28 +1,25 @@
-# Enumeração SMB
+# Testes com SMB
 
-## Objetivo
+## O que estamos verificando?
 
-Identificar quais dialetos/protocolos SMB são aceitos pelo Metasploitable 2 e, nas etapas seguintes, obter informações do ambiente e dos compartilhamentos disponibilizados.
+No primeiro scan do Nmap, apareceram duas portas abertas no Metasploitable:
 
-## Ambiente
+- Porta 139: usada para comunicação SMB por meio do NetBIOS.
+- Porta 445: usada diretamente pelo SMB.
 
-- Máquina de auditoria: Kali Linux.
-- Alvo: Metasploitable 2.
-- Rede: Host-Only do VirtualBox.
-- IP do alvo observado: `192.168.56.102`.
-- Portas investigadas: TCP 139 e 445.
+O SMB é um protocolo usado para compartilhar arquivos e pastas pela rede. O Samba é o programa que permite usar esse tipo de compartilhamento em sistemas Linux.
 
-Confirme o IP atual do alvo com `ip addr` antes de repetir os comandos.
+## 1. Descobrir a versão do SMB
 
-## Etapa 1: identificar protocolos SMB
-
-Comando executado:
+Executei este comando no Kali:
 
 ```bash
 nmap -n -p 139,445 --script smb-protocols 192.168.56.102
 ```
 
-Resultado observado:
+O parâmetro `-n` evita que o Nmap tente consultar nomes DNS. O trecho `-p 139,445` limita o teste às duas portas. O script `smb-protocols` verifica quais versões do SMB o servidor aceita.
+
+### Resultado
 
 ```text
 139/tcp open  netbios-ssn
@@ -34,48 +31,38 @@ Host script results:
 |_    NT LM 0.12 (SMBv1) [dangerous, but default]
 ```
 
-### Interpretação
+### O que encontrei?
 
-O Nmap identificou o dialeto `NT LM 0.12`, correspondente ao SMBv1.
+O resultado mostrou que o servidor aceita SMBv1. Essa é uma versão antiga do protocolo e não é recomendada para ambientes atuais, pois possui problemas de segurança conhecidos.
 
-O SMBv1 é uma versão legada do protocolo, com histórico de problemas de segurança. Em ambientes atuais, deve ser desabilitado quando não houver necessidade de compatibilidade com sistemas antigos.
+Isso não significa que encontramos uma falha específica no Metasploitable. Por enquanto, sabemos apenas que ele aceita essa versão do SMB.
 
-A anotação `[dangerous, but default]` é um alerta exibido pelo script para destacar o caráter legado/inseguro do protocolo. O resultado não demonstra, por si só, que o alvo possua uma vulnerabilidade explorável específica. Em particular, não comprova MS17-010/EternalBlue.
+## 2. O que falta descobrir?
 
-### O que ainda não sabemos
+Ainda não sabemos quais pastas estão compartilhadas nem quais informações o servidor disponibiliza. Para avançar, vamos fazer mais dois testes:
 
-Este resultado não revela:
-- nome do computador ou domínio/workgroup em detalhe;
-- sistema operacional reportado pelo serviço;
-- lista de compartilhamentos;
-- permissões de leitura/escrita;
-- usuários acessíveis por enumeração.
-
-## Próxima etapa: identificar informações do sistema
-
-Comando planejado:
+### Ver informações do servidor
 
 ```bash
 nmap -n -p 139,445 --script smb-os-discovery 192.168.56.102
 ```
 
-O script tenta coletar informações de identificação disponibilizadas pelo serviço SMB. Execute no laboratório isolado e registre a saída real antes de atualizar esta documentação.
+Esse comando tenta descobrir informações como o nome do computador, o grupo de trabalho e o sistema operacional informado pelo serviço.
 
-## Etapa posterior: enumerar compartilhamentos
-
-Comando planejado:
+### Ver pastas compartilhadas
 
 ```bash
 nmap -n -p 139,445 --script smb-enum-shares 192.168.56.102
 ```
 
-O resultado deverá ser analisado para identificar compartilhamentos visíveis e eventuais permissões reportadas. Não presumir acesso de leitura ou escrita sem validar.
+Esse teste procura listar as pastas compartilhadas pelo servidor. Depois vamos conferir o resultado para entender quais estão visíveis e quais permitem acesso.
 
-## Recomendações defensivas
+## 3. Como evitar esse tipo de risco?
 
-- Desabilitar SMBv1 quando não houver dependência técnica.
-- Manter Samba e sistemas operacionais atualizados.
-- Restringir as portas TCP 139 e 445 por firewall e segmentação.
-- Revisar compartilhamentos, permissões e contas de serviço.
-- Desabilitar acesso guest/anonymous quando não necessário.
-- Monitorar tentativas de enumeração e autenticações malsucedidas.
+Em um ambiente real, algumas medidas ajudam a proteger os compartilhamentos:
+
+- Desativar o SMBv1 quando ele não for necessário.
+- Manter o Samba e o sistema operacional atualizados.
+- Permitir acesso às portas 139 e 445 apenas para quem realmente precisa.
+- Revisar as pastas compartilhadas e suas permissões.
+- Evitar compartilhamentos com acesso livre ou sem senha, quando não forem necessários.
